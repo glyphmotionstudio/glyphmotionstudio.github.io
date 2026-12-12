@@ -204,6 +204,38 @@ export class Panel {
     if (s.length === 1 && ed.kind(s[0]) === 'text') { const t = s[0].data; set('tContent', t.text); set('tSize', r2(t.size)); set('tTr', r2(t.tracking)); set('tLh', r2(t.lineHeight || 1.1)); }
   }
 
+  // ---------------- − / + steppers on number fields (tap = one step, hold = repeat)
+  steppers() {
+    const STEP = { tSize: 1, tdSize: 1, tTr: 5, tdTr: 5, tLh: 0.05, tdLh: 0.05, px: 1, py: 1, pw: 1, ph: 1, pr: 1, sw: 0.5, abW: 10, abH: 10,
+      offV: 1, radV: 1, gPos: 1, gAng: 5, shX: 1, shY: 1, shB: 1, toSides: 1, toPts: 1, toIn: 1, tpOff: 1 };
+    const MIN = { tSize: 1, tdSize: 1, tLh: 0.5, tdLh: 0.5, pw: 0.1, ph: 0.1, sw: 0, abW: 1, abH: 1, gPos: 0, shB: 0, toSides: 3, toPts: 3, toIn: 5, radV: 0 };
+    const MAX = { gPos: 100, toIn: 95, toSides: 64, toPts: 64 };
+    this.el.querySelectorAll('.f > input').forEach(inp => {
+      const id = inp.id, st = STEP[id];
+      if (!st || inp.parentElement.querySelector('.stp')) return;
+      const dec = String(st).includes('.') ? String(st).split('.')[1].length : 0;
+      const bump = dir => {
+        const cur = document.getElementById(id); if (!cur) return false;      // the panel may re-render between repeats
+        let v = parseFloat(String(cur.value).replace(',', '.')); if (!isFinite(v)) v = 0;
+        v = Math.round((v + dir * st) * 10 ** dec) / 10 ** dec;
+        if (id in MIN) v = Math.max(MIN[id], v); if (id in MAX) v = Math.min(MAX[id], v);
+        cur.value = v.toFixed(dec); cur.dispatchEvent(new Event('change', { bubbles: true })); return true;
+      };
+      for (const [dir, label] of [[-1, '−'], [1, '+']]) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'stp'; b.textContent = label; b.setAttribute('aria-label', (dir < 0 ? 'Decrease ' : 'Increase ') + (inp.labels && inp.labels[0] ? inp.labels[0].textContent : id));
+        let tmr = null; const stop = () => { clearTimeout(tmr); tmr = null; };
+        b.addEventListener('pointerdown', e => {
+          e.preventDefault();                                                  // keep the keyboard closed on phones
+          bump(dir); const rep = (ms) => { tmr = setTimeout(() => { if (bump(dir)) rep(Math.max(40, ms * 0.85)); }, ms); }; rep(420);
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+        b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bump(dir); } });
+        inp.parentElement.appendChild(b);
+      }
+    });
+  }
+
   // ---------------- events
   bind() {
     const app = this.app, ed = this.ed, el = this.el, q = id => el.querySelector('#' + id);
@@ -214,6 +246,7 @@ export class Panel {
     const on = (id, ev, fn) => { const e = q(id); if (e) e.addEventListener(ev, fn); };
     const enter = e => { if (e.key === 'Enter') { e.target.blur(); } };
     el.querySelectorAll('input:not([type=checkbox]):not([type=color]):not([type=range])').forEach(i => i.addEventListener('keydown', enter));
+    this.steppers();
 
     // document
     on('abPreset', 'change', e => { if (!e.target.value) return; const [w, h] = e.target.value.split('x').map(Number); app.setDoc({ w, h }, true); });

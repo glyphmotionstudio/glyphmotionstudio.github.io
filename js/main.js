@@ -31,6 +31,8 @@ export const TOOL_INFO = {
 const TOOLBAR = [['select'], ['direct'], ['pen'], ['text'], ['rect', 'ellipse', 'polygon', 'star', 'line'], ['builder', 'knife', 'scissors'], ['hand']];
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 const mobile = () => matchMedia('(max-width:760px)').matches;
+// a phone showing the desktop site (browser 'Desktop site' on): wide layout on a small touch screen
+const phoneDesk = () => !mobile() && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600;
 
 class App {
   constructor() {
@@ -110,7 +112,7 @@ class App {
     $('#undoBtn').disabled = !ed.history.canUndo; $('#redoBtn').disabled = !ed.history.canRedo;
     document.querySelectorAll('#tools [data-bool]').forEach(b => b.disabled = ed.sel.length < 2);
     $('#zoomBtn').textContent = Math.round(ed.zoom * 100) + '%';
-    $('#zoomHud').textContent = mobile() ? Math.round(ed.zoom * 100) + '%' : '';
+    $('#zoomHud').textContent = mobile() || phoneDesk() ? Math.round(ed.zoom * 100) + '%' : '';
     const sb = $('#scopeBar'); sb.hidden = !ed.scope; if (ed.scope) $('#scopeName').textContent = ed.label(ed.scope);
     this.panel.render(); this.layers.render(); this.quick();
   }
@@ -716,7 +718,7 @@ class App {
     ed.on('storageFull', () => toast('Autosave is not available in this browser. Download the project file to keep your work.', { ms: 6000 }));
     ed.on('history', () => { $('#undoBtn').disabled = !ed.history.canUndo; $('#redoBtn').disabled = !ed.history.canRedo; });
     ed.on('change', () => { store.autosave(ed); $('#saveState').textContent = this.savedAt === ed.history.i ? 'Saved' : 'Autosaved'; this.refreshUI(); });
-    ed.on('view', () => { this.syncGrid(); $('#zoomBtn').textContent = Math.round(ed.zoom * 100) + '%'; if (mobile()) $('#zoomHud').textContent = Math.round(ed.zoom * 100) + '%'; });
+    ed.on('view', () => { this.syncGrid(); $('#zoomBtn').textContent = Math.round(ed.zoom * 100) + '%'; if (mobile() || phoneDesk()) $('#zoomHud').textContent = Math.round(ed.zoom * 100) + '%'; });
     $('#cmdBtn').innerHTML = icon('spark'); $('#cmdBtn').onclick = () => this.palette();
     $('#proBtn').onclick = () => this.upgrade();
     ed.on('view', () => this.drawRulers()); ed.on('selection', () => { this.drawRulers(); this.status(); });
@@ -724,6 +726,8 @@ class App {
     $('#undoBtn').onclick = () => this.run('undo'); $('#redoBtn').onclick = () => this.run('redo');
     $('#menuBtn').onclick = e => this.mainMenu(e.currentTarget);
     $('#zoomBtn').onclick = e => this.zoomMenu(e.currentTarget);
+    $('#zoomHud').title = 'Tap to fit the artboard';
+    $('#zoomHud').onclick = () => { this.ed.fit(); toast('Fit to artboard'); };
     $('#exportBtn').onclick = () => this.exportDialog();
     $('#panelBtn').onclick = () => { $('#app').classList.toggle('nopanel'); this.resize(); };
     $('#scopeExit').onclick = () => { ed.exitScope(); this.refreshUI(); };
@@ -794,6 +798,8 @@ class App {
       bar.style.width = '100%';
       $('#app').classList.remove('booting');
       if (restored) toast('Restored your last session');
+      if (phoneDesk()) { let seen = false; try { seen = localStorage.getItem('gms.deskTip') === '1'; localStorage.setItem('gms.deskTip', '1'); } catch (e) {}
+        if (!seen) setTimeout(() => toast('Desktop site is on. Turn it off in your browser menu for the phone layout. Tap the zoom % to fit the artboard.', { ms: 7000 }), 900); }
       if (/^#claim/i.test(location.hash) && lic.licensingEnabled() && !lic.isPro()) setTimeout(() => this.upgrade(null, true), 300);   // giveaway link: glyphmotionstudio.github.io/#claim
     } catch (e) {
       console.error(e); msg.textContent = 'Could not load the fonts. Check your connection and reload.';
