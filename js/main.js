@@ -435,10 +435,10 @@ class App {
     b.hidden = !lic.licensingEnabled() || pro;
     $('#app').classList.toggle('isPro', pro);
   }
-  upgrade(feature) {
+  upgrade(feature, claimMode = false) {
     const C = CONFIG, has = v => v && String(v).trim();
     const bin = has(C.binance.payId) || has(C.binance.payLink) || has(C.binance.usdtAddress), loc = ['easypaisa', 'nayapay', 'sadapay'].some(k => has(C.local[k]));
-    let tab = bin ? 'binance' : 'local';
+    let tab = bin ? 'binance' : 'local', claim = !!claimMode;
     const relay = C.telegram && has(C.telegram.relay) ? C.telegram.relay : '';
     const tg = !!relay || (C.telegram && has(C.telegram.botToken) && has(C.telegram.chatId));
     const months = C.plan && C.plan.months !== undefined ? Number(C.plan.months) : 3;
@@ -454,7 +454,25 @@ class App {
     const html = () => {
       if (lic.isPro()) return `<h2>GlyphMotion Studio Pro</h2><p>Licensed to <b>${esc(lic.licensee() || 'you')}</b>${lic.expires() ? ` until <b>${esc(lic.expires())}</b>` : ''}. Every feature is unlocked on this browser.</p>
         <div class="foot"><button class="btn" id="lOut">Remove licence from this browser</button><button class="primary" data-close>Done</button></div>`;
+      const PROOF = `<div class="proof">
+        <div class="f"><input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email (we send the key here)" aria-label="Your email"></div>
+        <label class="btn pfile"><input id="pFile" type="file" accept="image/*" hidden><span id="pName">${claim ? 'Choose screenshot of the winners comment' : 'Choose screenshot'}</span></label>
+        <button class="primary" id="pSend">${claim ? 'Claim my free Pro' : 'Send to GlyphMotion'}</button>
+        <div class="pbar" id="pBar" hidden><i></i></div>
+        <p class="hint" id="pMsg" role="status"></p>
+      </div>`;
+      const KEYBOX = `<div class="row one"><textarea class="f" id="lKey" rows="2" placeholder="Paste your licence key" spellcheck="false" aria-label="Licence key"></textarea></div>
+      <p class="hint" id="lMsg" role="status"></p>
+      <div class="foot"><button class="btn" data-close>Not now</button><button class="primary" id="lGo">${icon('check', 16)}Activate</button></div>`;
+      if (claim && tg) return `<h2>Claim your giveaway prize</h2>
+      <p>Won the GlyphMotion giveaway? Your prize is <b>${months ? months + ' months' : 'lifetime'} of Pro, free</b>. No payment needed.</p>
+      <h3 class="step">1 · Upload a screenshot of the winners comment</h3>
+      <p class="hint">Take a screenshot of the pinned comment on our video that shows your YouTube name, then send it with your email.</p>
+      ${PROOF}
+      <h3 class="step">2 · Activate</h3>${KEYBOX}
+      <p class="hint"><button class="linkbtn" data-claim="0">Back to buying Pro</button></p>`;
       return `<h2>Unlock GlyphMotion Studio Pro</h2>
+      ${tg ? '<p class="hint"><button class="linkbtn" data-claim="1">🎁 Won the giveaway? Claim free Pro</button></p>' : ''}
       <p>${feature && lic.PRO_FEATURES[feature] ? `<b>${esc(lic.PRO_FEATURES[feature])}</b> is part of Pro. ` : ''}${lic.endedOn() ? `Your Pro licence ended on <b>${esc(lic.endedOn())}</b>. ` : ''}${months ? `Pro for ${months} months` : 'One payment, yours for life'}: <b>$${C.price.usd}</b>${loc && C.price.pkr ? ` or <b>Rs ${Number(C.price.pkr).toLocaleString()}</b>` : ''}.</p>
       <ul class="perks">${Object.values(lic.PRO_FEATURES).map(f => `<li>${icon('check', 15)}${esc(f)}</li>`).join('')}</ul>
       ${bin || loc ? `<h3 class="step">1 · Pay</h3>
@@ -463,13 +481,7 @@ class App {
         ${has(C.binance.usdtAddress) ? `<p class="hint">Send on the ${esc(C.binance.network)} network only. Other networks can lose the payment.</p>` : ''}`
         : `${row('Amount', `Rs ${Number(C.price.pkr).toLocaleString()}`)}${row('Account name', C.local.accountName)}${row('Easypaisa', C.local.easypaisa)}${row('NayaPay', C.local.nayapay)}${row('SadaPay', C.local.sadapay)}`}</div>
       ${tg ? `<h3 class="step">2 · Upload your payment screenshot</h3>
-      <div class="proof">
-        <div class="f"><input id="pEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email (we send the key here)" aria-label="Your email"></div>
-        <label class="btn pfile"><input id="pFile" type="file" accept="image/*" hidden><span id="pName">Choose screenshot</span></label>
-        <button class="primary" id="pSend">Send to GlyphMotion</button>
-        <div class="pbar" id="pBar" hidden><i></i></div>
-        <p class="hint" id="pMsg" role="status"></p>
-      </div>` : ''}
+      ${PROOF}` : ''}
       ${contactLinks() ? `<h3 class="step">${tg ? 'Or message us' : '2 · Send your email and transaction ID'}</h3><div class="btns">${contactLinks()}</div>` : ''}
       ${tg ? '' : '<p class="hint">You will get your licence key, usually within a few hours.</p>'}
       <h3 class="step">3 · Activate</h3>` : `<p class="hint">Pro purchases open very soon. If you already have a licence key, enter it below.</p>`}
@@ -480,6 +492,7 @@ class App {
     const bind = (d, close) => {
       d.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
       d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; d.innerHTML = html(); bind(d, close); });
+      d.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { claim = b.dataset.claim === '1'; d.innerHTML = html(); bind(d, close); });
       d.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); } catch (e) { toast(b.dataset.copy); } });
       const out = d.querySelector('#lOut'); if (out) out.onclick = () => { lic.deactivate(); close(); this.proUI(); this.refreshUI(); toast('Licence removed from this browser'); };
       const pf = d.querySelector('#pFile'), ps = d.querySelector('#pSend');
@@ -491,7 +504,7 @@ class App {
         if (file.size > 10e6) { msg.textContent = 'That image is over 10 MB. Send a normal screenshot.'; return; }
         let last = 0; try { last = +localStorage.getItem('gms.proof.t') || 0; } catch (e) {}
         if (Date.now() - last < 120000) { msg.textContent = 'Already sent. You will get your key by email soon.'; return; }
-        const caption = `GlyphMotion Pro payment\nEmail: ${email}\nPlan: ${months ? months + ' months' : 'lifetime'} · $${C.price.usd}\n\nnode tools/keygen.mjs issue ${email}${months ? ' ' + months : ' 0'}`;
+        const caption = `${claim ? '🎁 GIVEAWAY CLAIM (free, check the winners list)' : 'GlyphMotion Pro payment'}\nEmail: ${email}\nPlan: ${months ? months + ' months' : 'lifetime'} · $${C.price.usd}\n\nnode tools/keygen.mjs issue ${email}${months ? ' ' + months : ' 0'}`;
         const bar = d.querySelector('#pBar'), fill = bar.firstElementChild;
         const setP = (f, text) => { bar.hidden = false; fill.style.width = Math.round(f * 100) + '%'; msg.textContent = text; };
         ps.disabled = true; setP(0.03, 'Preparing screenshot…');
@@ -517,7 +530,7 @@ class App {
         if (relay) {
           // Google Apps Script relay (tools/relay.mjs): it holds the bot token and forwards to Telegram.
           const dataUrl = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(''); fr.readAsDataURL(blob); });
-          const body = JSON.stringify({ email, plan: months ? months + ' months' : 'lifetime', months, price: C.price.usd, image: dataUrl.split(',')[1] || '' });
+          const body = JSON.stringify({ email, plan: months ? months + ' months' : 'lifetime', months, price: claim ? 0 : C.price.usd, image: dataUrl.split(',')[1] || '' });
           r = await new Promise(res => {
             const x = new XMLHttpRequest(); x.open('POST', relay); x.timeout = 120000;
             x.upload.onprogress = e => { if (e.lengthComputable) setP(0.05 + 0.85 * e.loaded / e.total, `Uploading… ${Math.round(100 * e.loaded / e.total)}%`); };
@@ -557,7 +570,7 @@ class App {
             fr.onload = () => done(true);
             f.submit(); });
         }
-        if (r.ok) { setP(1, `Sent! Your licence key will come to ${email}, usually within a few hours. Then paste it in step 3.`); try { localStorage.setItem('gms.proof.t', String(Date.now())); } catch (e) {} }
+        if (r.ok) { setP(1, `Sent! Your licence key will come to ${email}, usually within a few hours. Then paste it in the Activate box below.`); try { localStorage.setItem('gms.proof.t', String(Date.now())); } catch (e) {} }
         else { bar.hidden = true; ps.disabled = false;
           msg.textContent = r.status === -1 ? 'The upload took too long. Check your internet and try again.'
             : navigator.onLine === false ? 'You are offline. Connect to the internet and try again.'
@@ -781,6 +794,7 @@ class App {
       bar.style.width = '100%';
       $('#app').classList.remove('booting');
       if (restored) toast('Restored your last session');
+      if (/^#claim/i.test(location.hash) && lic.licensingEnabled() && !lic.isPro()) setTimeout(() => this.upgrade(null, true), 300);   // giveaway link: glyphmotionstudio.github.io/#claim
     } catch (e) {
       console.error(e); msg.textContent = 'Could not load the fonts. Check your connection and reload.';
     }
